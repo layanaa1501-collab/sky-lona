@@ -63,9 +63,9 @@ $('#pause').onclick=()=>{S.scene.pause();menu('Paused',[['Resume',()=>{$('#menu'
 class L extends Phaser.Scene{
 constructor(){super('L')}
 init(d){this.w=d.w}
-preload(){const w=this.w,i=(k,f=k)=>this.textures.exists(k)||this.load.image(k,u(f));['cat','star','coin','lamp'].forEach(k=>i(k));i('bg'+w);i('p'+w);for(let n=0;n<EN[w];n++)i(`e${w}_${n}`)}
+preload(){const w=this.w,i=(k,f=k)=>this.textures.exists(k)||this.load.image(k,u(f));['cat','star','coin','lamp'].forEach(k=>i(k));i('bg'+w);i('p'+w);for(let n=0;n<EN[w];n++)i(`e${w}_${n}`);if(w==9)i('e0_0')}
 create(){S=this;const w=this.w,P=this.physics;
-this.hp=3;this.n=0;this.coins=0;this.safe=0;this.shot=0;this.over=false;this.face=1;
+this.gt=-999;this.hp=3;this.n=0;this.coins=0;this.safe=0;this.shot=0;this.over=false;this.face=1;
 // خلفية بعيدة معكوسة بالتناوب ليختفي خط الوصل
 this.far=[0,1,2,3,4].map(i=>this.add.image(i*958-40,0,'bg'+w).setOrigin(0).setDisplaySize(960,H).setFlipX(i%2).setScrollFactor(.2,0));
 for(let i=0;i<14;i++)this.add.image(i*330+80,330+(i*83)%170,'p'+w).setScale(.45).setAlpha(.55).setTint(0x8888bb).setScrollFactor(.5,0);
@@ -83,7 +83,7 @@ if(!mv&&i%2==0&&i!=8)foe(px+40,py,`e${w}_${(i/2)%EN[w]}`,70,1,wd*.25);
 if(i==8){const lamp=this.add.image(px,py,'lamp').setOrigin(.5,1).setScale(.75).setAlpha(.55);this.cp={x:px,y:py,lamp}}
 x=px;y=py;this.lw=wd}
 this.lw=0;const boss=w==9,ew=boss?800:340,ex=x+260+ew/2;plat(x+150,y,150);plat(ex,430,ew);
-if(boss){this.boss=foe(ex+150,430,'e9_1',210,8,220)}
+if(boss){this.boss=foe(ex+150,430,'e0_0',230,8,220)}
 this.goal=P.add.image(ex+ew/2-90,350,'star').setDisplaySize(110,110);this.goal.body.allowGravity=false;this.tweens.add({targets:this.goal,angle:360,duration:4000,repeat:-1});
 if(boss)this.goal.disableBody(true,true);
 this.end=ex+ew/2+60;P.world.setBounds(0,0,this.end,900);this.cameras.main.setBounds(0,0,this.end,H);
@@ -107,11 +107,11 @@ revive(){const c=this.cat;$('#menu').hidden=true;for(const k in key)key[k]=0;thi
 win(){if(this.over)return;this.over=true;const w=this.w,c=this.cat;this.physics.pause();this.burst(c.x,c.y);this.tweens.add({targets:c,y:c.y-70,angle:360,duration:450,yoyo:true,repeat:1});
 save.best[w]=Math.max(save.best[w]||0,this.n);save.open=Math.min(10,Math.max(save.open,w+2));store();
 this.time.delayedCall(1200,()=>menu(w==9?'You saved every world!':'Well done!',[...(w<9?[['Next Level',()=>play(w+1)]]:[]),['World Map',map]],w))}
-update(t){if(this.over)return;const c=this.cat,b=c.body,ground=b.blocked.down||b.touching.down;
+update(t){if(this.over)return;const c=this.cat,b=c.body,on=b.velocity.y>=0&&(b.blocked.down||b.touching.down);if(on)this.gt=t;const ground=t-this.gt<120;
 for(const z of this.solid.getChildren()){if(z.x0){if(Math.abs(z.x-z.x0)>50)z.body.setVelocityX(z.x<z.x0?60:-60);z.im.x=z.x;if(ground&&Math.abs(c.x-z.x)<z.width/2&&Math.abs(b.bottom-z.body.top)<6)c.x+=z.body.deltaX()}}
 const dir=key.r-key.l;if(t>(this.kb||0))c.setVelocityX(dir*(this.w==2?210:250));if(dir)this.face=dir;c.setFlipX(this.face<0);
 const water=this.w==2;b.setGravityY(water?800:1300);
-if(key.j&&!this.jh&&ground)c.setVelocityY(water?-510:-640);this.jh=key.j;
+if(key.j&&!this.jh&&ground){c.setVelocityY(water?-510:-640);this.gt=-999}this.jh=key.j;
 // حركات: وقوف، ركض، قفز، سقوط
 let sx=1,sy=1,a=0;if(!ground){const up=b.velocity.y<0;sx=up?.9:1.06;sy=up?1.12:.95;a=up?-8:10}else if(dir){sy=1+Math.sin(t/55)*.07;a=8+Math.sin(t/55)*4}else sy=1+Math.sin(t/300)*.03;
 c.setScale(c.base*sx,c.base*sy).setAngle(a*this.face).setAlpha(t<this.safe&&(t/80|0)%2?.3:1);
