@@ -234,16 +234,20 @@ this.start={x:160,y:300};
 const c=this.cat=P.add.sprite(160,330,skinKey());c.base=82/c.height;c.setScale(c.base);const k=c.height/163,bw=135*.45*k;c.body.setSize(bw,c.height*.8).setOffset((c.width-bw)/2,c.height*.18);c.body.setGravityY(1300).setMaxVelocityY(800);
 this.cameras.main.startFollow(c,true,.1,.1,-120,0).setZoom(1.2);
 this.shots=P.add.group({allowGravity:false});
-P.add.collider(c,solid,null,(c,z)=>c.body.velocity.y>=0&&c.body.bottom<=z.body.top+18);
+const guard=()=>this.edgeGuard(),world=P.world;world.on('worldstep',guard);this.events.once('shutdown',()=>world.off('worldstep',guard));
+P.add.collider(c,solid,null,(c,z)=>c.body.velocity.y>=0&&(c.body.bottom<=z.body.top+18||c.body.prev.y+c.body.height<=z.body.top+6));
 P.add.overlap(c,stars,(c,s)=>{s.destroy();this.n++;this.burst(s.x,s.y);this.hud()});
 P.add.overlap(c,coins,(c,s)=>{s.destroy();this.coins++;save.coins++;store();this.hud()});
 P.add.overlap(c,this.foes,(c,e)=>this.hurt(e.x));
 P.add.overlap(this.shots,this.foes,(s,e)=>{s.destroy();this.burst(e.x,e.y-e.displayHeight/2);e.setTint(0xffaaaa);this.time.delayedCall(120,()=>e.active&&e.clearTint());if(--e.hp<=0)e.destroy()});
 P.add.overlap(c,this.goal,()=>this.win());this.setupBoss(ex-ew/2,ew);this.hud()}
 // القطة ما بتوقع عن الحافة وهي ماشية: لازم تقفز
-edgeGuard(){const c=this.cat,b=c.body,v=b.velocity.x;if(!v||b.velocity.y<0)return;const d=Math.sign(v),all=this.solid.getChildren();
-const z=all.find(z=>Math.abs(b.bottom-z.body.top)<16&&Math.abs(c.x-z.x)<=z.width/2+6);if(!z||(c.x-z.x)*d<z.width/2-6)return;
-if(!all.some(o=>o!=z&&o.body.top>=z.body.top-10&&Math.abs(c.x+d*30-o.x)<o.width/2))c.setVelocityX(0)}
+// بيشتغل مع كل خطوة فيزياء (مش كل إطار)، عشان يضل شغال حتى لو الموبايل بطيء
+edgeGuard(){const b=this.cat.body;if(this.over||b.velocity.y<0||!(b.touching.down||b.blocked.down))return;const all=this.solid.getChildren(),x=b.center.x;
+const z=all.find(z=>Math.abs(b.bottom-z.body.top)<16&&Math.abs(x-z.body.center.x)<=z.width/2+22);if(!z)return;
+const dx=x-z.body.center.x,d=Math.sign(dx),max=z.width/2-6;if(Math.abs(dx)<max)return;
+if(all.some(o=>o!=z&&o.body.top>=z.body.top-10&&Math.abs(x+d*30-o.body.center.x)<o.width/2))return;
+b.position.x-=dx-d*max;b.updateCenter();if(b.velocity.x*d>0)b.velocity.x=0}
 hud(){$('#hearts').innerHTML=[0,1,2,3,4].map(i=>heart(i<this.hp)).join('');$('#sn').textContent=this.n+' / 15';$('#cn').textContent=this.coins}
 burst(x,y){for(let i=0;i<8;i++){const s=this.add.image(x,y,'star').setDisplaySize(16,16);this.tweens.add({targets:s,x:x+Math.cos(i*.8)*55,y:y+Math.sin(i*.8)*55,alpha:0,duration:450,onComplete:()=>s.destroy()})}}
 hurt(from,fell){if(this.over||(!fell&&this.time.now<this.safe))return;this.safe=this.time.now+2200;this.hp--;this.hud();const c=this.cat;
@@ -256,12 +260,12 @@ save.best[w]=Math.max(save.best[w]||0,this.n);save.open=Math.min(10,Math.max(sav
 this.time.delayedCall(1200,()=>menu(w==9?'أنقذت كل العوالم!':'أحسنت!',[...(w<9?[['المرحلة التالية',()=>play(w+1)]]:[]),['خريطة العوالم',map]],w))}
 update(t){if(this.over)return;const c=this.cat,b=c.body,on=b.velocity.y>=0&&(b.blocked.down||b.touching.down);if(on)this.gt=t;const ground=t-this.gt<120;
 for(const z of this.solid.getChildren()){if(z.x0){if(Math.abs(z.x-z.x0)>50)z.body.setVelocityX(z.x<z.x0?60:-60);z.im.x=z.x;if(ground&&Math.abs(c.x-z.x)<z.width/2&&Math.abs(b.bottom-z.body.top)<6)c.x+=z.body.deltaX()}}
-const dir=key.r-key.l;if(t>(this.kb||0))c.setVelocityX(dir*(this.w==2?210:250));if(dir)this.face=dir;c.setFlipX(this.face<0);if(ground&&!(key.j&&!this.jh))this.edgeGuard();
+const dir=key.r-key.l;if(t>(this.kb||0))c.setVelocityX(dir*(this.w==2?210:250));if(dir)this.face=dir;c.setFlipX(this.face<0);
 const water=this.w==2;b.setGravityY(water?800:1300);
 if(key.j&&!this.jh)this.jp=t;if(t-this.jp<140&&ground){this.jp=-999;c.setVelocityY(water?-510:-640);this.gt=-999;meow()}this.jh=key.j;
 // حركات: وقوف، ركض، قفز، سقوط
 let sx=1,sy=1,a=0;if(!ground){const up=b.velocity.y<0;sx=up?.9:1.06;sy=up?1.12:.95;a=up?-8:10}else if(dir){sy=1+Math.sin(t/55)*.07;a=8+Math.sin(t/55)*4}else sy=1+Math.sin(t/300)*.03;
-c.setScale(c.base*sx,c.base*sy).setAngle(a*this.face).setAlpha(t<this.safe&&(t/80|0)%2?.3:1);
+c.setScale(c.base*sx,c.base*sy);const H0=c.height,bw=135*.45*H0/163/sx;b.setSize(bw,H0*.8/sy,false);b.setOffset((c.width-bw)/2,H0*(.5-.32/sy));c.setAngle(a*this.face).setAlpha(t<this.safe&&(t/80|0)%2?.3:1);
 if(key.f&&t>this.shot){this.shot=t+450;const s=this.shots.create(c.x+this.face*35,c.y,'star').setDisplaySize(34,34);s.body.setVelocityX(this.face*560);s.body.setAngularVelocity(500);this.time.delayedCall(900,()=>s.destroy())}
 for(const e of this.foes.getChildren()){if(e.x>e.x0+e.r)e.d=-1;if(e.x<e.x0-e.r)e.d=1;e.setVelocityX(e.d*(45+this.w*5));e.setFlipX(e.d>0)}
 if(ground)for(const z of this.solid.getChildren())if(!z.x0&&Math.abs(c.x-z.x)<z.width/2&&Math.abs(b.bottom-z.body.top)<8)this.start={x:Phaser.Math.Clamp(c.x,z.x-z.width/2+30,z.x+z.width/2-30),y:z.body.top-60};
